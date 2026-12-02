@@ -39,6 +39,7 @@
     qalculate = ./desktop/qalculate.nix;
     scrcpy = ./desktop/scrcpy.nix;
     spotifast = ./desktop/spotifast;
+    tailscale-systray = ./desktop/tailscale-systray.nix;
     tern = ./desktop/tern;
     vscode = ./desktop/vscode.nix;
     zapfast = ./desktop/zapfast.nix;
