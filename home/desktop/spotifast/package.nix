@@ -18,7 +18,7 @@
   libxrandr,
 }:
 let
-  version = "0.17.2";
+  version = "0.17.3";
   arch =
     {
       x86_64-linux = "x86_64-unknown-linux-gnu";
@@ -27,8 +27,8 @@ let
     .${stdenv.hostPlatform.system};
   hash =
     {
-      x86_64-linux = "sha256-ikQ5R451WdcC75A/MqunS+Bj7J9bNa2K/8rhNGu0+tQ=";
-      aarch64-linux = "sha256-/Wq29oALG/F2/XOMR3jXTGFV185oDv8777dkaKvfWeE=";
+      x86_64-linux = "sha256-/Y/8+UWb+PMBlC6sN3iPnAMpw/4f3VEa2A0MkX1IvmY=";
+      aarch64-linux = "sha256-9cVeAgmpDM1SxhObCvCCej+Of77mKk6LWueIqRNSnbg=";
     }
     .${stdenv.hostPlatform.system};
 in
