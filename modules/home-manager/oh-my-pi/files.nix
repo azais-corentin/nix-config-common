@@ -57,7 +57,8 @@ let
       initOptions = mkOpt (t.attrsOf jsonFormat.type) "Initialization options sent to the language server.";
       settings = mkOpt (t.attrsOf jsonFormat.type) "Language-server workspace settings.";
       disabled = mkOpt t.bool "Disable this language server.";
-      isLinter = mkOpt t.bool "Dedicated linter/formatter server: excluded from type intelligence (definition, hover, references) but preferred over type-checkers as the formatOnWrite formatter.";
+      isLinter = mkOpt t.bool "Dedicated linter/formatter server: ranked after other matching servers for single-server actions (definition, hover, references), so it serves them only when no non-linter server claims the file, and preferred over type-checkers as the formatOnWrite formatter.";
+      watchFiles = mkOpt t.bool "Advertise workspace/didChangeWatchedFiles dynamic registration so the server hands file watching to omp instead of running its own watcher (on unless false).";
       workspaceReadyTimings = mkOpt (t.submodule {
         freeformType = jsonFormat.type;
         options = {

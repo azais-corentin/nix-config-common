@@ -46,6 +46,38 @@ let
       inherit options;
     };
 
+  strOrList = types.either types.str (types.listOf types.str);
+
+  # Scope keys of a path-scoped array entry: its values apply only when the
+  # working directory is under one of the named prefixes.
+  pathScopeOptions = {
+    path = mkOpt strOrList "Working-directory prefix this entry applies under.";
+    paths = mkOpt strOrList "Working-directory prefixes this entry applies under.";
+    pathPrefix = mkOpt strOrList "Alias of path.";
+    pathPrefixes = mkOpt strOrList "Alias of paths.";
+  };
+
+  # Element type of an object-item path-scoped array (bash.patterns,
+  # bashInterceptor.patterns, toolInterceptor.rules): a rule of `ruleType`, or
+  # an entry naming path prefixes whose inline rule fields (freeform) and nested
+  # values/items/<valuesKey> entries apply only under them. Upstream treats a
+  # non-empty list of only scoped entries as additions to its built-in default;
+  # any unscoped entry makes the list replace the default.
+  pathScopedRule =
+    valuesKey: ruleType:
+    let
+      scoped = types.addCheck (subType (
+        pathScopeOptions
+        // {
+          values = mkOpt (types.listOf entry) "Entries applied under the matching prefixes.";
+          items = mkOpt (types.listOf entry) "Alias of values.";
+          ${valuesKey} = mkOpt (types.listOf entry) "Alias of values.";
+        }
+      )) (v: lib.any (key: v.${key} or null != null) (lib.attrNames pathScopeOptions));
+      entry = types.either scoped ruleType;
+    in
+    entry;
+
   # Recursively strip `null` values and empty attrsets so the rendered config
   # stays minimal. Lists are walked element-wise but never collapsed when empty
   # (an explicitly-empty list is a meaningful override). Attributes named in
@@ -190,6 +222,9 @@ in
     mkOpt
     mkSection
     subType
+    strOrList
+    pathScopeOptions
+    pathScopedRule
     pruneNulls
     pruneNullsKeeping
     mkDefaultRecursive

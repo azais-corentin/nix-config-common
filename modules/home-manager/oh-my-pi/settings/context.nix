@@ -33,6 +33,8 @@ in
     modelThresholds = mkOpt (t.attrsOf (t.either t.ints.positive (t.strMatching "[fF][0-9]+|[0-9]+(\\.[0-9]+)?%"))) "Per-model compaction limits keyed by exact provider/model-id or a provider/…* prefix (longest match wins): a token count (90000) is the base the threshold policy scales in place of the window, \"f<tokens>\" (\"f90000\") an exact trigger, and a percentage (\"80%\") replaces both compaction.threshold* fields. A task.agentCompactionThresholdOverrides entry still wins.";
     modelThresholdsEnabled = mkOpt t.bool "Whether compaction.modelThresholds applies (hidden upstream setting; subagent spawn turns it off when an agent override applies).";
     handoffSaveToDisk = mkOpt t.bool "Save generated handoff documents to markdown files.";
+    handoffTimeoutSeconds = mkOpt num "Seconds a handoff document may take to generate before it fails and automatic compaction tries the next method (0, upstream default, disables the limit).";
+    summaryMaxTokens = mkOpt num "Compaction summary token budget (hidden upstream setting); unset keeps min(0.8 × reserveTokens, 16384).";
     reserveTokens = mkOpt num "Tokens reserved below the limit before compaction.";
     keepRecentTokens = mkOpt num "Recent tokens always kept during compaction.";
     autoContinue = mkOpt t.bool "Automatically continue after compaction.";
@@ -89,25 +91,28 @@ in
       "all"
     ]) "Render selected system prompt text as dense PNG image(s) for vision models.";
     toolResults = mkOpt t.bool "Render large historical tool results as dense PNG image(s) instead of text.";
-    shape = mkOpt (t.enum [
-      "auto"
-      "8x8r-bw"
-      "8x8r-sent"
-      "8x8u-bw"
-      "8x8u-sent"
-      "6x6u-bw"
-      "6x6u-sent"
-      "5x8-bw"
-      "5x8-sent"
-      "6x12-dim"
-      "8x13-bw"
-      "8on16-bw"
-      "8on22-bw"
-      "11on16-bw"
-      "silver16-bw"
-      "doc-8on16-bw"
-      "doc-8on16-sent"
-      "doc-8on16-sent-dim"
-    ]) "Frame shape snapcompact prints text with (auto picks per model).";
+    shape =
+      mkOpt
+        (t.enum [
+          "auto"
+          "8x8r-bw"
+          "8x8r-sent"
+          "8x8u-bw"
+          "8x8u-sent"
+          "6x6u-bw"
+          "6x6u-sent"
+          "5x8-bw"
+          "5x8-sent"
+          "6x12-dim"
+          "8x13-bw"
+          "8on16-bw"
+          "8on22-bw"
+          "11on16-bw"
+          "cjk16-bw"
+          "doc-8on16-bw"
+          "doc-8on16-sent"
+          "doc-8on16-sent-dim"
+        ])
+        "Grid layout for compaction archives and inline images (auto picks a layout tuned for the current model; imaging requires one installed font that covers the text).";
   };
 }

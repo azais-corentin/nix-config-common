@@ -1,5 +1,5 @@
-# Tasks settings: plan/goal modes, task delegation + isolation, todo auto-clear,
-# skill/command discovery toggles.
+# Tasks settings: plan/goal modes, task delegation + isolation, ovnfs checkouts,
+# todo auto-clear, skill/command discovery toggles.
 #
 # Note: settings.skills here are the config.yml skill-discovery toggles, distinct
 # from the oh-my-pi.skills option that installs skill files.
@@ -43,7 +43,7 @@ in
     batch = mkOpt t.bool "Allow the task tool to spawn multiple subagents in one batched call.";
     maxConcurrency = mkOpt num "Concurrent limit for subagents (0 = unlimited).";
     enableLsp = mkOpt t.bool "Allow subagents spawned via the task tool to use the lsp tool.";
-    maxRecursionDepth = mkOpt num "How many levels deep subagents can spawn their own subagents (-1 = unlimited).";
+    maxRecursionDepth = mkOpt num "Subagent generations allowed, counting from this session: 0 disables subagents, 1 (upstream default) lets this session spawn but not its subagents (-1 = unlimited).";
     maxRuntimeMs = mkOpt num "Hard wall-clock limit per subagent in ms (0 disables).";
     agentIdleTtlMs = mkOpt num "How long an idle subagent stays live before parking to disk, in ms (0 = until exit).";
     softRequestBudget = mkOpt num "Soft per-subagent request budget; crossing it injects a wrap-up notice, 1.5x aborts gracefully (0 disables).";
@@ -54,6 +54,7 @@ in
     showResolvedModelBadge = mkOpt t.bool "Display the actual model id used by each subagent in the task widget.";
     prewalk = mkOpt t.bool "Arm prewalk for the bundled generic task subagent (per-agent overrides via task.agentPrewalk and agent prewalk frontmatter apply regardless).";
     agentPrewalk = mkOpt (t.attrsOf t.str) "Per-agent prewalk overrides keyed by agent id (toggled with P in /agents).";
+    agentPrewalkAuto = mkOpt (t.attrsOf t.str) "Per-agent auto-prewalk overrides keyed by agent id, with the task.agentPrewalk grammar (\"on\", \"off\" or a model pattern; hidden upstream setting).";
     agentAdvisor = mkOpt (t.attrsOf t.str) "Per-agent advisor overrides keyed by agent id; each value is \"on\", \"off\", or a model pattern. Successor to the removed advisor.subagents, which was a single global boolean.";
     enableEffort = mkOpt t.bool "Expose the optional effort parameter on task spawns, letting callers override each subagent's thinking level.";
     maxEffort =
@@ -72,7 +73,17 @@ in
     speculativeLaunch = mkOpt t.bool "Start each batch subagent as soon as its tasks[] item finishes streaming instead of waiting for the whole task call (requires auto-allowed task approval and no extension tool lifecycle handlers).";
     completionProbe = mkOpt t.bool "Periodically ask working subagents of interactive main sessions for a completion estimate (after 2, 5, 10 and 30 more minutes, then hourly), shown in wait and task views.";
     agentAccountPools = mkOpt (t.attrsOf (t.attrsOf (t.listOf (t.strMatching "[^[:space:]](.*[^[:space:]])?")))) "Exact-name task/eval agent -> provider id -> OAuth identity keys (e.g. \"email:you@example.com|org:<org-id>\"; `omp usage accounts` lists them). The agent authenticates for each listed provider only with those accounts, never another account or an API key; an empty list allows no account.";
-    file = mkOpt t.bool "Let the task tool read subagent instructions from a file (taskFile: an absolute UTF-8 path or local:// URL), recording its path and SHA-256.";
+    steps = mkOpt t.bool "Spawns take ordered steps instead of one task: the subagent gets each next step once it finishes the previous, and the last step's result is the task's result. Successor to the removed task.file.";
+    autoParallel =
+      mkOpt
+        (t.enum [
+          "off"
+          "suggest"
+          "on"
+        ])
+        "Ask the native judge (judge role) which parts of each new top-level prompt can run concurrently (upstream default: off). Needs a native judge and the task tool.";
+    workerThreads = mkOpt num "Maximum worker threads for subagents (upstream default: 4); up to 8 concurrent subagents run on the main thread, then one worker joins each time the count doubles.";
+    crossInstance = mkOpt t.bool "Let other omp instances on this machine read agent outputs and send messages that can wake agents (upstream default: on).";
     structured = mkOpt t.bool "Expose outputSchema/schemaMode on the task tool and return subagent results through the yield tool, validated against caller or agent output schemas. Off: subagents return their final message as plain text, except agents whose definition sets structured: true; eval agent()/workpool spawns always keep structured results.";
     perCallModel =
       mkOpt
@@ -100,6 +111,10 @@ in
           "rcopy"
         ])
         "Backend used for subagent isolation and worktree cloning (auto lets the PAL pick the best available).";
+  };
+
+  ovnfs = mkSection "ovnfs copy-on-write checkouts." {
+    path = mkOpt t.str "ovnfs executable; unset looks for ovnfs on PATH. When found, ovnfs checkouts serve every separate copy of a folder.";
   };
 
   title = mkSection "Session title behaviour." {
@@ -131,11 +146,15 @@ in
       "ask"
       "create"
     ]) "Whether fresh interactive sessions start in a new linked worktree.";
-    onExit = mkOpt (t.enum [
-      "keep"
-      "ask"
-      "remove"
-    ]) "What to do on exit with worktrees created since omp started (on start or with /wt).";
+    onExit =
+      mkOpt
+        (t.enum [
+          "keep"
+          "ask"
+          "remove"
+          "force"
+        ])
+        "What to do on exit with worktrees created since omp started (on start or with /wt): remove deletes clean ones and asks otherwise; force removes every one without asking, losing uncommitted work and gitignored files.";
   };
 
   tasks = mkSection "Todo list lifecycle." {
@@ -145,8 +164,6 @@ in
   skills = mkSection "Skill discovery toggles (config.yml)." {
     enabled = mkOpt t.bool "Enable the skills subsystem.";
     enableSkillCommands = mkOpt t.bool "Register skills as /skill:name commands.";
-    enableCodexUser = mkOpt t.bool "Load Codex user skills.";
-    enableClaudeUser = mkOpt t.bool "Load Claude user skills.";
     enableClaudeProject = mkOpt t.bool "Load Claude project skills.";
     enablePiUser = mkOpt t.bool "Load pi user skills.";
     enablePiProject = mkOpt t.bool "Load pi project skills.";
@@ -155,13 +172,12 @@ in
     customDirectories = mkOpt (t.listOf t.str) "Additional skill directories to scan.";
     ignoredSkills = mkOpt (t.listOf t.str) "Skill names to ignore.";
     includeSkills = mkOpt (t.listOf t.str) "Skill names to force-include.";
+    manualSkills = mkOpt (t.listOf t.str) "Glob patterns of skill names made manual-only: hidden from the model like disableModelInvocation, still usable explicitly (hidden upstream setting).";
     registryUrl = mkOpt t.str "Skillshare registry used by omp skill to install, search and publish skills (https://host[:port]).";
   };
 
   commands = mkSection "External command discovery toggles." {
-    enableClaudeUser = mkOpt t.bool "Load commands from ~/.claude/commands/.";
     enableClaudeProject = mkOpt t.bool "Load commands from .claude/commands/.";
-    enableOpencodeUser = mkOpt t.bool "Load commands from ~/.config/opencode/commands/.";
     enableOpencodeProject = mkOpt t.bool "Load commands from .opencode/commands/.";
   };
 }

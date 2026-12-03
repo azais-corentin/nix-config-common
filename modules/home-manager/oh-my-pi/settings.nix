@@ -6,7 +6,7 @@
 # typed option surface is composed from the per-tab files in ./settings/.
 #
 # omp reads config.yml via nested path traversal (getByPath), never flat dotted
-# keys, so the emitted YAML is nested (e.g. `tools: { xdev: ... }`).
+# keys, so the emitted YAML is nested (e.g. `tools: { commands: ... }`).
 { lib, pkgs }:
 let
   helpers = import ./lib.nix { inherit lib pkgs; };

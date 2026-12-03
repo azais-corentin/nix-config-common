@@ -1,5 +1,6 @@
-# General settings: top-level scalars/arrays/records plus the auth, power and
-# marketplace groups. (SETTINGS_SCHEMA general section + scattered top-level keys.)
+# General settings: top-level scalars/arrays/records plus the auth, power,
+# marketplace, gc, workspace and auxiliary-model groups. (SETTINGS_SCHEMA general
+# section + scattered top-level keys.)
 { lib, helpers }:
 let
   inherit (helpers)
@@ -7,25 +8,25 @@ let
     mkSection
     subType
     num
+    strOrList
     ;
   t = lib.types;
-
-  strOrList = t.either t.str (t.listOf t.str);
 
   # Element of a path-scoped array setting: a plain value, or an object whose
   # values apply only when the working directory is under one of its path
   # prefixes. Each field accepts a string or a list of strings.
   pathScopedEntry =
     valuesKey:
-    t.either t.str (subType {
-      path = mkOpt strOrList "Working-directory prefix this entry applies under.";
-      paths = mkOpt strOrList "Working-directory prefixes this entry applies under.";
-      pathPrefix = mkOpt strOrList "Alias of path.";
-      pathPrefixes = mkOpt strOrList "Alias of paths.";
-      values = mkOpt strOrList "Values applied under the matching prefixes.";
-      items = mkOpt strOrList "Alias of values.";
-      ${valuesKey} = mkOpt strOrList "Alias of values.";
-    });
+    t.either t.str (
+      subType (
+        helpers.pathScopeOptions
+        // {
+          values = mkOpt strOrList "Values applied under the matching prefixes.";
+          items = mkOpt strOrList "Alias of values.";
+          ${valuesKey} = mkOpt strOrList "Alias of values.";
+        }
+      )
+    );
 in
 {
   autoResume = mkOpt t.bool "Automatically resume the most recent session in the current directory.";
@@ -35,7 +36,6 @@ in
   extensions = mkOpt (t.listOf t.str) "Explicit extension module file or directory paths to load.";
   enabledModels = mkOpt (t.listOf (pathScopedEntry "models")) "Explicit allow-list of model ids to expose; entries may be scoped to working-directory prefixes.";
   disabledProviders = mkOpt (t.listOf (pathScopedEntry "providers")) "Provider ids to hide; entries may be scoped to working-directory prefixes.";
-  enabledProviders = mkOpt (t.listOf (pathScopedEntry "providers")) "Explicit allow-list of provider ids to expose; entries may be scoped to working-directory prefixes.";
   disabledExtensions = mkOpt (t.listOf t.str) "Extension ids to disable.";
   modelProviderOrder = mkOpt (t.listOf t.str) "Preferred ordering of model providers.";
   cycleOrder = mkOpt (t.listOf t.str) "Model-role cycle order (default: smol, default, slow).";
@@ -86,29 +86,34 @@ in
     color = mkOpt t.str "Optional tag color.";
   })) "Custom model tags keyed by model id.";
 
-  auth = mkSection "Credential routing: remote auth broker and per-account selection policies." {
-    broker = mkSection "Remote auth-broker connection." {
-      url = mkOpt t.str "Auth-broker URL (env OMP_AUTH_BROKER_URL takes precedence).";
-      token = mkOpt t.str "Auth-broker bearer token (env OMP_AUTH_BROKER_TOKEN takes precedence).";
-    };
-    accountPolicies = mkOpt (t.listOf (subType {
-      provider = lib.mkOption {
-        type = t.strMatching "[^[:space:]](.*[^[:space:]])?";
-        description = "Provider id the policy applies to (non-empty, no surrounding whitespace).";
-      };
-      account = lib.mkOption {
-        type = subType {
-          email = mkOpt t.nonEmptyStr "Account email.";
-          accountId = mkOpt t.nonEmptyStr "Provider account id.";
-          projectId = mkOpt t.nonEmptyStr "Provider project id.";
-          orgId = mkOpt t.nonEmptyStr "Organization/workspace qualifier; not a base identity by itself.";
+  auth =
+    mkSection
+      "Credential routing: remote auth broker, credential encryption, paused providers and per-account selection policies."
+      {
+        broker = mkSection "Remote auth-broker connection." {
+          url = mkOpt t.str "Auth-broker URL (env OMP_AUTH_BROKER_URL takes precedence).";
+          token = mkOpt t.str "Auth-broker bearer token (env OMP_AUTH_BROKER_TOKEN takes precedence).";
         };
-        description = "Selector identifying the stored account; needs at least one of email, accountId or projectId.";
+        encrypt = mkOpt t.bool "Force sealing new credentials in agent.db under a master key kept in the OS credential vault on (true) or off (false). Unset keeps each store's mode, and a fresh store encrypts when the vault answers without prompting (never on headless hosts). Read from the global config.yml only; OMP_AUTH_ENCRYPT takes precedence.";
+        unpausedProviders = mkOpt (t.listOf t.str) "Provider ids upstream paused that you turn back on: login, token refresh and stored credentials work again, accepting the account risk each pause names. Project settings cannot set this.";
+        accountPolicies = mkOpt (t.listOf (subType {
+          provider = lib.mkOption {
+            type = t.strMatching "[^[:space:]](.*[^[:space:]])?";
+            description = "Provider id the policy applies to (non-empty, no surrounding whitespace).";
+          };
+          account = lib.mkOption {
+            type = subType {
+              email = mkOpt t.nonEmptyStr "Account email.";
+              accountId = mkOpt t.nonEmptyStr "Provider account id.";
+              projectId = mkOpt t.nonEmptyStr "Provider project id.";
+              orgId = mkOpt t.nonEmptyStr "Organization/workspace qualifier; not a base identity by itself.";
+            };
+            description = "Selector identifying the stored account; needs at least one of email, accountId or projectId.";
+          };
+          priority = mkOpt num "Higher values win after hard, plan, reserve, hot-window and measured-usage safety checks.";
+          reservePct = mkOpt (t.numbers.between 0 100) "Protected remaining quota percentage for this account (0-100).";
+        })) "Per-account priority and quota-reserve policies for multi-account providers.";
       };
-      priority = mkOpt num "Higher values win after hard, plan, reserve, hot-window and measured-usage safety checks.";
-      reservePct = mkOpt (t.numbers.between 0 100) "Protected remaining quota percentage for this account (0-100).";
-    })) "Per-account priority and quota-reserve policies for multi-account providers.";
-  };
 
   power = mkSection "macOS sleep prevention (caffeinate); no-op on other platforms." {
     sleepPrevention =
@@ -143,9 +148,17 @@ in
     compress = mkOpt t.bool "Also rewrite cold session files in place through the filesystem's transparent compression (APFS, NTFS) during gc (upstream default off).";
     compressAfterDays = mkOpt num "Minimum session age in days before gc compresses it (upstream default: 7).";
     autoCompress = mkOpt t.bool "Have interactive launches start a detached, low-priority `omp gc --compress --apply` at most once a day; skipped on volumes where compression does not shrink a probe file.";
+    strip = mkOpt t.bool "Also rewrite idle transcripts during gc without the provider replay data a resumed turn would replay natively (signatures, encrypted reasoning, cached responses); upstream default off.";
+    stripAfterDays = mkOpt num "Minimum session idle age in days before gc strips its replay data (upstream default: 30).";
   };
 
   workspace = mkSection "Multi-root workspace." {
     additionalDirectories = mkOpt (t.listOf t.str) "Extra workspace directories added to every session as additional roots.";
+  };
+
+  models = mkSection "Auxiliary-model provider restrictions (hidden upstream settings)." {
+    noJudge = mkOpt t.bool "Restrict judge-role calls to the active session's provider.";
+    noSpotlight = mkOpt t.bool "Restrict Spotlight calls to the active session's provider.";
+    offline = mkOpt t.bool "Apply both auxiliary-model provider restrictions (noJudge and noSpotlight).";
   };
 }

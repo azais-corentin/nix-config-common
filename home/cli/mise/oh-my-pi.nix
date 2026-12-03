@@ -176,6 +176,8 @@ in
       };
       symbolPreset = "nerd";
       showHardwareCursor = true;
+      # omp 19 lowered the default to low; keep Codex/Responses answers at medium.
+      textVerbosity = "medium";
       statusLine = {
         preset = "default";
         separator = "powerline-thin";

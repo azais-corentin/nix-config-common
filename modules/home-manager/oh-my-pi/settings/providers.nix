@@ -1,37 +1,34 @@
 # Providers settings: secret handling, telemetry export, per-provider request
-# behaviour, local tiny-model runtime, reader/fetch backend, append-only
-# context, Exa, SearXNG, saved rate-limit resets, local TTS voice, live voice
-# and the commit changelog knobs.
+# behaviour, local tiny-model runtime, reader/fetch backend, cache warming,
+# append-only context, Exa, SearXNG, saved rate-limit resets, local TTS voice,
+# live voice and the commit tool/changelog knobs.
 { lib, helpers }:
 let
   inherit (helpers) mkOpt mkSection num;
   t = lib.types;
 
-  liveVoices = [
-    "arbor"
-    "breeze"
-    "cove"
-    "ember"
-    "juniper"
-    "maple"
-    "sol"
-    "spruce"
-    "vale"
+  # Local Phonon voices (PHONON_VOICE_IDS); successors of the Kokoro voice ids.
+  phononVoices = [
+    "harper"
+    "hadley"
+    "delia"
+    "everly"
+    "easton"
+    "preston"
+    "miles"
+    "trevor"
+    "maeve"
+    "bryony"
+    "edwin"
+    "hugh"
   ];
 
-  kokoroVoices = [
-    "af_heart"
-    "af_bella"
-    "af_nicole"
-    "af_aoede"
-    "af_kore"
-    "af_sarah"
-    "am_michael"
-    "am_fenrir"
-    "am_puck"
-    "bf_emma"
-    "bm_george"
-    "bm_fable"
+  # Saved-reset auto-redeem policy: unset asks before spending (never spends
+  # without a prompt), yes spends without asking, no never spends.
+  redeemPolicy = t.enum [
+    "unset"
+    "yes"
+    "no"
   ];
 in
 {
@@ -94,20 +91,17 @@ in
       "online"
       "exacto"
     ]) "Default routing-variant suffix appended to OpenRouter model ids.";
-    fetch = mkOpt (t.enum [
-      "auto"
-      "native"
-      "trafilatura"
-      "lynx"
-      "parallel"
-      "jina"
-      "firecrawl"
-    ]) "Reader backend priority for the fetch/read URL tool.";
-    antigravityEndpoint = mkOpt (t.enum [
-      "auto"
-      "production"
-      "sandbox"
-    ]) "Endpoint routing for google-antigravity providers (chat/search/image/discovery).";
+    fetch =
+      mkOpt
+        (t.enum [
+          "auto"
+          "local"
+          "parallel"
+          "firecrawl"
+          "jina"
+        ])
+        "Reader backend priority for the fetch/read URL tool (auto: local > parallel > firecrawl > jina; local is the in-process reader engine).";
+    webKeyless = mkOpt t.bool "Let web search and URL reading use third-party services without your credential (keyless Parallel, Exa, Firecrawl, Keenable and Perplexity, the Jina reader, and scraped engines); upstream default: on.";
     fireworksTier = mkOpt (t.enum [
       "standard"
       "priority"
@@ -141,6 +135,17 @@ in
         ])
         "Re-send the last request with a one-token output budget shortly before its prompt-cache entry expires.";
     openaiLiveSteering = mkOpt t.bool "Deliver messages typed while a GPT-6 response streams into that response over the Codex WebSocket instead of waiting for the next tool boundary (upstream default: off).";
+    openaiResponsesWebsockets = mkOpt t.bool "Use WebSockets for catalog-supported standard (non-Codex) OpenAI Responses models; a model or request false disables it (upstream default: off).";
+    cacheWarmingStrategy =
+      mkOpt
+        (t.enum [
+          "auto"
+          "keepalive"
+          "compact"
+        ])
+        "How a long tool call is bridged once cache refreshing stops paying: auto refreshes while cheaper than a buy-out, then compacts large prompts or lets the entry expire; keepalive never compacts; compact compacts at the first decision once the prompt reaches the bridge-compaction threshold.";
+    cacheWarmingCompactPercent = mkOpt num "Share of the context window a prompt must reach before a long tool call may be bridged with compaction (upstream default: 60); the lower of this and cacheWarmingCompactTokens applies.";
+    cacheWarmingCompactTokens = mkOpt num "Prompt tokens from which a long tool call may be bridged with compaction (upstream default: 150000); the lower of this and cacheWarmingCompactPercent applies.";
     anthropic = mkSection "Anthropic-specific provider behaviour." {
       serverSideFallback = mkOpt t.bool "Retry safety-classifier-blocked Claude Fable 5 / Mythos 5 requests on Claude Opus 4.8 server-side (beta; opt-in).";
       slowMode =
@@ -186,7 +191,8 @@ in
     safesearch = mkOpt num "Default safesearch level (0 = off, 1 = moderate, 2 = strict).";
   };
 
-  commit = mkSection "Commit changelog generation and caching." {
+  commit = mkSection "Selective commit tool and commit changelog generation/caching." {
+    enabled = mkOpt t.bool "Enable the commit eval prelude and /commit, which commit only the lines this agent and its subagents wrote (upstream default: on).";
     mapReduceEnabled = mkOpt t.bool "Enable map-reduce changelog generation for large commits.";
     mapReduceThreshold = mkOpt num "Diff token count above which map-reduce changelog generation kicks in.";
     mapBatchTokenBudget = mkOpt num "Token budget per map-phase batch.";
@@ -196,40 +202,32 @@ in
   };
 
   codexResets = mkSection "Codex saved rate-limit reset auto-redeem." {
-    autoRedeem =
-      mkOpt
-        (t.enum [
-          "unset"
-          "yes"
-          "no"
-        ])
-        "Spend saved Codex rate-limit resets automatically: unset asks before the first spend (without a prompt UI it spends only a reset expiring within 5 minutes), yes spends without prompting, no disables blocked recovery and expiry salvage.";
+    autoRedeem5h = mkOpt redeemPolicy "Spend saved Codex resets on 5-hour-only blocks and on expiring credits whose fullest chat window is 5h.";
+    autoRedeemWeekly = mkOpt redeemPolicy "Spend saved Codex resets on weekly blocks and on expiring credits whose fullest chat window is weekly.";
+    expirySalvage = mkOpt t.bool "Spend saved Codex resets that are about to expire even when no chat window is exhausted (upstream default: on); off, auto-redeem only restores an exhausted, blocked account.";
     minBlockedMinutes = mkOpt num "Minimum blocked minutes before redeeming a reset.";
     keepCredits = mkOpt num "Credits to keep in reserve when redeeming.";
     salvageHorizonHours = mkOpt num "Spend a saved Codex reset automatically when it would otherwise expire within this many hours and either chat window has meaningful usage to restore (0 disables expiry salvage).";
   };
 
   claudeResets = mkSection "Claude saved rate-limit reset auto-redeem." {
-    autoRedeem =
-      mkOpt
-        (t.enum [
-          "unset"
-          "yes"
-          "no"
-        ])
-        "Spend eligible Claude Cedar or Juniper resets automatically: unset asks before the first spend (without a prompt UI it spends only a reset expiring within 5 minutes), yes spends without prompting, no disables blocked recovery and expiry salvage.";
+    autoRedeem5h = mkOpt redeemPolicy "Spend Claude Cedar or Juniper resets on 5-hour-only blocks and on expiring grants whose fullest covered limit is 5h.";
+    autoRedeemWeekly = mkOpt redeemPolicy "Spend Claude Cedar resets on weekly or model-scoped blocks and on expiring grants whose fullest covered limit is weekly.";
+    autoRedeemFable = mkOpt redeemPolicy "Spend Claude Fable launch resets, which restore Fable weekly usage plus the 5h window (only this setting governs them).";
     minBlockedMinutes = mkOpt num "Only auto-redeem when the natural unblock is at least this many minutes away.";
     keepCredits = mkOpt num "Keep at least this many Claude resets banked (0 allows the last eligible reset to be spent); also applies to expiry salvage.";
     salvageHorizonHours = mkOpt num "Use a server-selected Cedar reset within this many hours of expiry when its covered windows have meaningful usage to restore (0 disables salvage).";
   };
 
   tts = mkSection "Local TTS model/voice selection." {
-    localVoice = mkOpt (t.enum kokoroVoices) "Kokoro voice used by the local TTS backend.";
+    localVoice = mkOpt (t.enum phononVoices) "Phonon voice used by the local TTS backend (upstream default: harper).";
     localSpeed = mkOpt num "Speaking rate of the local TTS backend (tts tool, omp say); 1 = normal, clamped to 0.5-2.5.";
   };
 
-  live = mkSection "Codex-backed realtime voice sessions." {
-    voice = mkOpt (t.enum liveVoices) "Voice used by Codex-backed realtime voice sessions.";
+  live = mkSection "Realtime voice sessions." {
+    voice = mkOpt t.str "Voice of realtime voice sessions (upstream default: sol). Built-ins: arbor, aube, breeze, bubbie, cove, ember, haetsal, hanul, himari, juniper, leher, maple, marin, miko, neer, porto, rindo, rio, rivage, selva, sol, sonna, spruce, tinta, vale, viola; a custom live endpoint may take other names.";
+    endpoint = mkOpt t.str "Base URL of an OpenAI Realtime WebRTC-compatible server (e.g. http://127.0.0.1:8080/v1) used for live voice instead of Codex; empty uses Codex.";
+    apiKey = mkOpt t.str "Bearer key sent only to live.endpoint: a literal, an environment variable name, or !command. A literal lands in the world-readable Nix store.";
   };
 
   speech = mkSection "Spoken assistant output." {
@@ -242,7 +240,8 @@ in
           "yield"
         ])
         "What to speak: all (messages + thinking), assistant (messages only), or yield (final message only).";
-    voice = mkOpt (t.enum kokoroVoices) "Kokoro voice used when speaking output aloud.";
+    voice = mkOpt (t.enum phononVoices) "Phonon voice used when speaking output aloud (upstream default: harper).";
+    cloud = mkOpt t.bool "Vocalize through the cloud speech models (openai-speech/xai-tts) in modelRoles.speech and its fallbacks, sending each spoken segment there; off keeps vocalization on local Phonon.";
     enhanced = mkOpt t.bool "Rewrite assistant output into natural spoken prose with the tiny/smol model before synthesis (falls back to mechanical cleanup).";
     speed = mkOpt num "Speaking rate when reading the assistant's output aloud; 1 = normal, clamped to 0.5-2.5.";
   };

@@ -61,6 +61,8 @@ in
     embeddingModel = mkOpt t.str "Optional embedding model override.";
     embeddingApiUrl = mkOpt t.str "Optional OpenAI-compatible embedding endpoint.";
     embeddingApiKey = mkOpt t.str "Optional embedding API key.";
+    embeddingInputType = mkOpt t.bool "Send input_type (query for recall, passage for stored memories) with embedding API requests; NVIDIA NIM asymmetric embedders require it.";
+    embeddingQueryPrefix = mkOpt t.str "Text prepended to recall queries before embedding, for instruction-tuned embedders (Qwen3-Embedding, E5); stored memories are embedded unchanged.";
     llmMode = mkOpt (t.enum [
       "none"
       "smol"
@@ -74,6 +76,14 @@ in
     recallContextTurns = mkOpt num "Conversation turns used as recall context.";
     recallMaxQueryChars = mkOpt num "Maximum recall query length in characters.";
     injectionTokenLimit = mkOpt num "Recall injection token limit.";
+    recallRelevance =
+      mkOpt
+        (t.enum [
+          "auto"
+          "on"
+          "off"
+        ])
+        "Ask the judge model role whether each automatically recalled memory is relevant to the task before injecting it (upstream default: off).";
     debug = mkOpt t.bool "Enable Mnemopi debug logging.";
     proactiveLinking = mkOpt t.bool "Ingest new memories into the episodic graph as stored, linking to related entities/memories.";
   };
@@ -112,6 +122,7 @@ in
     mentalModelsEnabled = mkOpt t.bool "Read curated reflect summaries into developer instructions at boot.";
     mentalModelAutoSeed = mkOpt t.bool "Auto-create built-in mental models that do not yet exist on the bank.";
     mentalModelMaxRenderChars = mkOpt num "Maximum characters rendered for mental models.";
+    mentalModelMaxTokens = mkOpt num "Server-side completion budget for reflect/refresh of auto-seeded mental models, overriding each built-in seed's max_tokens; applied only when a model is created.";
     globalScope = mkOpt t.bool "Let retain and learn take scope: global, storing a memory without the project tag so every project recalls it (needs global or per-project-tagged scoping).";
   };
 

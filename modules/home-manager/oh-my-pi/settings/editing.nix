@@ -7,6 +7,7 @@ let
     mkSection
     subType
     num
+    pathScopedRule
     ;
   t = lib.types;
 
@@ -22,8 +23,22 @@ in
   readLineNumbers = mkOpt t.bool "Prepend line numbers to read tool output by default.";
 
   edit = mkSection "Edit tool." {
-    mode = mkOpt editMode "Edit tool variant.";
-    modelVariants = mkOpt (t.attrsOf editMode) "Per-model edit variant: case-insensitive model-selector substring → edit mode (config-file only). omp takes the first matching entry, and Nix renders attrsets key-sorted, so overlapping patterns resolve alphabetically.";
+    mode =
+      mkOpt
+        (t.enum [
+          "apply_patch"
+          "hashline"
+          "patch"
+          "replace"
+          "sloppy"
+          "magic"
+          "none"
+        ])
+        "Edit tool variant: magic takes described changes that a fast model writes (see edit.magic.model); none removes the edit tool and keeps bash enabled.";
+    modelVariants = mkOpt (t.attrsOf editMode) "Per-model edit variant: case-insensitive model-selector substring → edit mode (config-file only). The longest matching pattern wins; Nix renders attrsets key-sorted, so equal-length patterns resolve alphabetically.";
+    magic = mkSection "Magic edit mode." {
+      model = mkOpt t.str "Model selector or role alias (e.g. @slow) for the model that applies magic-mode changes; unset uses the smol role.";
+    };
     fuzzyMatch = mkOpt t.bool "Accept high-confidence fuzzy matches for whitespace differences.";
     fuzzyThreshold = mkOpt num "Similarity threshold for fuzzy matches.";
     streamingAbort = mkOpt t.bool "Abort streaming edit tool calls when patch preview fails.";
@@ -66,22 +81,27 @@ in
 
   bashInterceptor = mkSection "Bash interceptor: block shell commands that have dedicated tools." {
     enabled = mkOpt t.bool "Block shell commands that have dedicated tools.";
-    patterns = mkOpt (t.listOf (subType {
-      pattern = lib.mkOption {
-        type = t.str;
-        description = "Regex matched against the command line.";
-      };
-      tool = lib.mkOption {
-        type = t.str;
-        description = "Dedicated tool to recommend instead.";
-      };
-      message = lib.mkOption {
-        type = t.str;
-        description = "Message shown when the command is blocked.";
-      };
-      flags = mkOpt t.str "Optional regex flags.";
-      allowSubcommands = mkOpt (t.listOf t.str) "Subcommands exempt from the block.";
-    })) "Interceptor rules (replaces the built-in defaults entirely when set).";
+    patterns =
+      mkOpt
+        (t.listOf (
+          pathScopedRule "patterns" (subType {
+            pattern = lib.mkOption {
+              type = t.str;
+              description = "Regex matched against the command line.";
+            };
+            tool = lib.mkOption {
+              type = t.str;
+              description = "Dedicated tool to recommend instead.";
+            };
+            message = lib.mkOption {
+              type = t.str;
+              description = "Message shown when the command is blocked.";
+            };
+            flags = mkOpt t.str "Optional regex flags.";
+            allowSubcommands = mkOpt (t.listOf t.str) "Subcommands exempt from the block.";
+          })
+        ))
+        "Interceptor rules; entries may be scoped to working-directory prefixes. Any unscoped entry makes the list replace the built-in defaults; a list of only path-scoped entries adds to them. Project layers prepend their rules to global ones.";
   };
 
   bash = mkSection "Bash tool output handling." {
@@ -91,21 +111,28 @@ in
       "off"
     ]) "Auto-load a repo's direnv/devenv .envrc into the bash session (honors direnv's allow list).";
     direnvLoadTimeoutMs = mkOpt num "Max wait for the first direnv export in ms; on timeout the session runs without the direnv env.";
-    gitGuard = mkOpt t.bool "Refuse git commands that discard or move shared work in the bash tool: stash, reset --hard or to another commit, and checkout/switch/restore outside a merge or rebase conflict.";
-    patterns = mkOpt (t.listOf (subType {
-      match = lib.mkOption {
-        type = t.str;
-        description = "Command match pattern ('*' wildcards only).";
-      };
-      approval = lib.mkOption {
-        type = t.enum [
-          "allow"
-          "prompt"
-          "deny"
-        ];
-        description = "Approval decision for matching commands.";
-      };
-    })) "Ordered bash command approval rules (match + approval).";
+    gitGuard = mkOpt t.bool "Refuse git commands that discard or move shared work in a repository's main checkout: stash, reset --hard or to another commit, rebase/merge/pull/cherry-pick/revert (except continuing or aborting one), commit --amend, non-dry-run clean, and checkout/switch/restore outside a merge or rebase conflict. In a non-bare linked worktree they run, saving uncommitted changes that reset/checkout/switch/restore would discard first.";
+    patterns =
+      mkOpt
+        (t.listOf (
+          pathScopedRule "patterns" (subType {
+            match = lib.mkOption {
+              type = t.str;
+              description = "Command match pattern ('*' wildcards only).";
+            };
+            approval = lib.mkOption {
+              type = t.enum [
+                "allow"
+                "prompt"
+                "deny"
+              ];
+              description = "Approval decision for matching commands.";
+            };
+          })
+        ))
+        "Ordered bash command approval rules (match + approval); entries may be scoped to working-directory prefixes. Project layers prepend their rules to global ones.";
+    allowedEnvVars = mkOpt (t.listOf t.str) "Exact environment variable names allowed as leading KEY=VALUE prefixes when matching bash.patterns allow rules (no wildcards). Any value is accepted, so list only benign build/test variables: execution-altering ones (PATH, LD_PRELOAD, BASH_ENV, *_RUNNER, *_WRAPPER) allow arbitrary command execution.";
+    reapBackground = mkOpt t.bool "Remind the agent about processes its bash calls left running (`cmd &`, `nohup`) when it stops, and kill the `&` ones at session end unless registered as services; off in print, RPC and ACP runs (upstream default: on).";
     allowCompoundCommands = mkOpt t.bool "Evaluate literal && chains per command; unmatched commands use the normal bash approval policy and mode.";
     autoBackground = mkSection "Automatic backgrounding of long-running commands." {
       enabled = mkOpt t.bool "Automatically background long-running bash commands.";
@@ -131,7 +158,7 @@ in
     js = mkOpt t.bool "Allow the eval tool to dispatch to the in-process JavaScript runtime.";
     autoProvision = mkOpt t.bool "Automatically create the managed JavaScript eval package environment on first install.";
     tools = mkSection "Eval-defined tools." {
-      enabled = mkOpt t.bool "Let eval cells define tools (@tool in Python, tool(fn) in JS) that task, agent() and workpool() subagents can call.";
+      enabled = mkOpt t.bool "Let eval cells define tools (@tool in Python, tool(fn) in JS) that task, agent() and workpool() subagents can call (upstream default: off).";
     };
     workpool = mkSection "Eval workpool behaviour." {
       freshAgents = mkOpt t.bool "Spawn a new subagent for every workpool item instead of reusing workers or batching queued items.";

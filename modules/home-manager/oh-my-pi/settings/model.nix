@@ -66,7 +66,9 @@ in
     "low"
     "medium"
     "high"
-  ]) "OpenAI Responses/Codex response verbosity.";
+  ]) "OpenAI Responses/Codex response verbosity (upstream default: low).";
+  encourageEdits = mkOpt t.bool "Require the edit tool for file edits and forbid sed/perl/python edits (upstream default: on).";
+  systemPromptTemplates = mkOpt (t.attrsOf t.str) "Per-model system prompt: case-insensitive model-selector substring → template path (absolute or ~/-relative; config-file only). The longest matching pattern wins; Nix renders attrsets key-sorted, so equal-length patterns resolve alphabetically. Templates should be copies of upstream's bundled system-prompt.md.";
 
   temperature = mkOpt num "Sampling temperature (-1 = provider default).";
   topP = mkOpt num "Nucleus sampling cutoff (-1 = provider default).";
@@ -157,8 +159,9 @@ in
           "off"
           "suggest"
           "on"
+          "escalate"
         ])
-        "Ask the native judge (judge role) whether each new top-level user task front-loads its hard reasoning: suggest reports the decision only, on also arms a handoff to prewalk.autoTarget. Needs a native judge; independent of prewalk.enabled.";
+        "Ask the native judge (judge role) whether each new top-level user task front-loads its hard reasoning: suggest reports the decision only, on arms a handoff from the active model to prewalk.autoTarget, escalate first moves the task to the planning model (prewalk.from) and hands off from it. Needs a native judge; independent of prewalk.enabled.";
     autoTarget = mkOpt t.str "Model or role auto-prewalk hands off to at the first edit/write (upstream default: @smol).";
   };
 
@@ -191,6 +194,13 @@ in
           "priority"
         ])
         "Processing tier for Gemini (AI Studio + Vertex) and Google-family OpenRouter models (none = omit).";
+    devin =
+      mkOpt
+        (t.enum [
+          "none"
+          "priority"
+        ])
+        "Processing tier for Devin requests: priority sends a model's fast lane (-fast/-priority/-lightning wire ids) where it has one.";
     subagent = mkOpt serviceTierInherit "Service tier for spawned task/eval subagents (inherit = match the main agent's live per-family tiers).";
     advisor = mkOpt serviceTierInherit "Service tier for the advisor model (none = standard; inherit = match the main agent).";
   };
@@ -204,7 +214,7 @@ in
     toolCallLoopGuard = mkSection "Cross-turn repeated tool-call loop guard." {
       enabled = mkOpt t.bool "Detect consecutive identical tool calls across turns and inject a corrective steer.";
       threshold = mkOpt num "Consecutive identical tool calls required before the steer is injected.";
-      exemptTools = mkOpt (t.listOf t.str) "Tool names that may repeat without triggering the guard (default: hub).";
+      exemptTools = mkOpt (t.listOf t.str) "Tool names that may repeat without triggering the guard (default: wait, vibe_wait).";
     };
   };
 }

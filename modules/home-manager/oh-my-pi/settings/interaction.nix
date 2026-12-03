@@ -82,13 +82,15 @@ in
           "hidden"
         ])
         "Whether update notes start as a summary, full details, or stay hidden. Successor to the removed collapseChangelog.";
+    modelScopeNotice = mkOpt t.bool "On startup, list the models Ctrl+P cycles through when --models or enabledModels scopes them (quiet still suppresses it).";
   };
 
-  update = mkSection "Update channel." {
+  update = mkSection "Update channel and auto-update." {
     channel = mkOpt (t.enum [
       "stable"
       "canary"
     ]) "Update channel used by `omp update` and the startup update check.";
+    auto = mkOpt t.bool "Install omp updates in the background on startup; the next launch runs the new version (upstream default: off).";
   };
 
   completion = mkSection "Completion notifications." {
@@ -97,6 +99,10 @@ in
 
   error = mkSection "Error notifications." {
     notify = mkOpt onOff "Notify when the agent stops with an error.";
+  };
+
+  pty = mkSection "Interactive console (bash pty) notifications." {
+    notify = mkOpt onOff "Notify when an interactive console is waiting on you.";
   };
 
   ask = mkSection "Ask tool behaviour." {
@@ -138,6 +144,7 @@ in
     orchestrate = mkOpt t.bool "Let standalone `orchestrate` append its hidden multi-agent orchestration notice.";
     workflow = mkOpt t.bool "Let standalone `workflowz` append its hidden eval workflow notice.";
     jevify = mkOpt t.bool "Let standalone `jevify` append its hidden bulk-judge classification notice.";
+    chillax = mkOpt t.bool "Let standalone `chillax` drop thinking to the model's lowest effort (models with per-message effort, even mid-turn) and append its hidden notice.";
   };
 
   paste = mkSection "Paste handling." {
@@ -190,5 +197,6 @@ in
 
   git = mkSection "Git integration." {
     enabled = mkOpt t.bool "Show git branch/status/PR info in the TUI and watch repo metadata.";
+    childRepoDiscovery = mkOpt t.bool "Outside a repository, scan direct child directories and adopt a single child checkout for the status line, git/PR lookup and prompt context.";
   };
 }

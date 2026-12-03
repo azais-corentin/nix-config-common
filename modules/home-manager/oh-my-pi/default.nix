@@ -110,7 +110,7 @@ let
         description = "MCP server definitions keyed by server name.";
       };
       disabledServers = mkOpt (t.listOf t.str) "Denylist hiding discovered servers by name; highest precedence.";
-      enabledServers = mkOpt (t.listOf t.str) "Allowlist overriding a discovered server's enabled: false flag; the denylist still wins.";
+      enabledServers = mkOpt (t.listOf t.str) "Allowlist overriding a discovered server's enabled: false flag and keeping a server a built-in transform (settings.mcp.builtinTransforms) would drop; the denylist still wins.";
     };
   };
 

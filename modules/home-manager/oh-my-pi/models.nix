@@ -1,8 +1,8 @@
 # oh-my-pi.models → the selected profile's models.yml
 #
-# Typed mirror of ModelsConfigSchema (config/models-config-schema.ts): custom
-# providers with their models / overrides / compat / discovery. Every submodule
-# carries a freeform escape hatch.
+# Typed mirror of ModelsConfigSchema (config/models-config-schema-bundle.ts):
+# custom providers with their models / overrides / compat / discovery, plus the
+# per-provider picker icons. Every submodule carries a freeform escape hatch.
 { lib, pkgs }:
 let
   helpers = import ./lib.nix { inherit lib pkgs; };
@@ -24,11 +24,13 @@ let
     "anthropic-messages"
     "bedrock-converse-stream"
     "google-generative-ai"
-    "google-gemini-cli"
     "google-vertex"
     "openrouter-decisions"
     "openai-decisions"
+    "google-decisions"
     "workers-ai-systemone"
+    "liquid-systemone"
+    "nace-systemone"
     "typesafe"
   ];
   apiEnum = t.enum apis;
@@ -45,6 +47,7 @@ let
       "openrouter-rerank"
       "openrouter-video"
       "openai-transcriptions"
+      "xai-stt"
     ]
   );
   # ModelKindSchema — MODEL_KINDS minus search. omp rejects a kind its api
@@ -72,6 +75,33 @@ let
     "text"
     "image"
   ];
+
+  # SnapcompactShapeSchema — per-model snapcompact frame shape.
+  snapcompactShapeType = subType {
+    variant = lib.mkOption {
+      type = t.enum [
+        "8x8r-bw"
+        "8x8r-sent"
+        "8x8u-bw"
+        "8x8u-sent"
+        "6x6u-bw"
+        "6x6u-sent"
+        "5x8-bw"
+        "5x8-sent"
+        "6x12-dim"
+        "8x13-bw"
+        "8on16-bw"
+        "8on22-bw"
+        "11on16-bw"
+        "cjk16-bw"
+        "doc-8on16-bw"
+        "doc-8on16-sent"
+        "doc-8on16-sent-dim"
+      ];
+      description = "Snapcompact grid variant (required).";
+    };
+    frameSize = mkOpt (t.ints.between 64 2576) "Frame edge in pixels (integer 64-2576); still capped by the host's image-max-edge.";
+  };
 
   # RemoteCompactionSchema — per-scope remote compaction endpoint config.
   remoteCompactionType = subType {
@@ -146,6 +176,9 @@ let
     ]) "Strict-mode policy for tool schemas.";
     cacheControlFormat = mkOpt (t.enum [ "anthropic" ]) "Cache-control wire format.";
     streamIdleTimeoutMs = mkOpt num "Abort the stream after this many ms of idle (must be positive).";
+    promptCacheSessionHeader = mkOpt t.str "Request header carrying the normalized prompt-cache key so the host keeps a conversation on the worker holding its cached prefix (e.g. xAI x-grok-conv-id); not sent when prompt caching is off. Declaring it turns the generic x-session-id off.";
+    sessionHeader = mkOpt t.str "Request header carrying the conversation session id independent of prompt caching (e.g. LiteLLM x-litellm-session-id). Declaring it turns the generic x-session-id off.";
+    supportsPromptCacheBreakpoints = mkOpt t.bool "Endpoint/model accepts OpenAI's explicit prompt_cache_breakpoint content markers and prompt_cache_options (default: the first-party model allowlist).";
     streamMarkupHealingPattern = mkOpt (t.enum [
       "kimi"
       "dsml"
@@ -162,6 +195,7 @@ let
     supportsConfigurationUpdate = mkOpt t.bool "Provider supports Responses configuration-update requests.";
     supportsSteering = mkOpt t.bool "Accept mid-response steering input over the Codex WebSocket transport (gates providers.openaiLiveSteering).";
     stripImageInput = mkOpt t.bool "Strip image parts from requests to this provider/model.";
+    neutralizeDeepseekSpecialTokens = mkOpt t.bool "Break DeepSeek chat-template special tokens quoted in outgoing message text so the encoder neither rejects nor parses them as token ids.";
     supportsContextManagement = mkOpt t.bool "Provider supports Anthropic context management (anthropic-messages).";
     supportsEagerToolInputStreaming = mkOpt t.bool "Allow Anthropic's per-tool eager_input_streaming flag.";
     allowAnthropicHeaderOverrides = mkOpt t.bool "Allow explicit Anthropic fingerprint headers to replace OAuth defaults on non-official endpoints.";
@@ -261,14 +295,32 @@ let
       "deepseek-v3"
       "kimi-k2"
       "glm5"
+      "qwen2"
+      "minimax"
+      "llama4"
       "cl100k"
       "o200k"
+      "gemma3"
+      "gemma4"
+      "gemini4"
     ]) "Tokenizer used for local token counting.";
     api = mkOpt modelApiEnum "API variant for this model; a runner API (e.g. openai-images) implies its kind.";
     kind = mkOpt kindEnum "Model kind; defaults to the api's kind (chat for chat transports) and must be one the api serves.";
     cost = mkOpt costType "Per-token cost.";
     promptCache = mkOpt promptCacheType "Prompt-cache lifetimes in seconds. Replaces the catalog lifetimes rather than merging with them (a short-only value does not inherit long), and an empty attrset disables cache warming for the model.";
     premiumMultiplier = mkOpt num "Premium request multiplier.";
+    voice = mkOpt t.str "Speech runners: voice sent when the caller names none (gateways may reject a voiceless request).";
+    speechFormats = mkOpt (t.listOf (
+      t.enum [
+        "mp3"
+        "wav"
+        "pcm"
+        "opus"
+        "aac"
+        "flac"
+      ]
+    )) "Speech runners: the only output formats the endpoint returns (unset = any).";
+    snapcompactShape = mkOpt snapcompactShapeType "Snapcompact frame shape for this model, replacing the model line's default; an explicit snapcompact.shape setting still wins.";
     contextWindow = mkOpt num "Context window size in tokens.";
     maxContextWindow = mkOpt t.ints.positive "Extended context window used when extended context is enabled (registry-only; must be no smaller than contextWindow).";
     maxTokens = mkOpt num "Maximum output tokens.";
@@ -317,6 +369,7 @@ let
           "openai-models-list"
           "proxy"
           "litellm"
+          "openrouter"
           "apple-foundation-models"
         ];
         description = "Model discovery mechanism.";
@@ -349,6 +402,11 @@ in
       default = { };
       description = "Custom model providers written to the selected profile's models.yml.";
     };
+    providerIcons = lib.mkOption {
+      type = t.attrsOf t.str;
+      default = { };
+      description = "Provider marks in Tern's pickers keyed by provider id: an icon name (e.g. cpu, provider:openai for another provider's logo) or a path to a picture (.png, .jpg, .ico, …).";
+    };
   };
 
   mkFiles =
@@ -360,7 +418,7 @@ in
     let
       # `promptCache: {}` is meaningful upstream: it disables cache warming.
       rendered = pruneNullsKeeping [ "promptCache" ] {
-        inherit (config.models) providers;
+        inherit (config.models) providers providerIcons;
       };
     in
     lib.optionalAttrs (rendered != { }) {

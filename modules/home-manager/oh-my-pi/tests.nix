@@ -86,7 +86,34 @@ let
       ];
       todo.remindersMax = 5;
       dev.autoqaConsent = "granted";
-      tools.xdev = false;
+      tools.commands = false;
+      bash.patterns = [
+        {
+          match = "git status*";
+          approval = "allow";
+        }
+        {
+          path = "/tmp/proj";
+          patterns = [
+            {
+              match = "rm *";
+              approval = "deny";
+            }
+          ];
+        }
+      ];
+      toolInterceptor.rules = [
+        {
+          paths = [ "/tmp/proj" ];
+          rules = [
+            {
+              tools = "eval";
+              pattern = "fetch\\(";
+              message = "scoped rule";
+            }
+          ];
+        }
+      ];
       task.prewalk = true;
       modelRoleStorage = "project";
       hindsight = {
@@ -174,6 +201,7 @@ let
       ];
       modelOverrides.no-warm.promptCache = { };
     };
+    models.providerIcons.local = "cpu";
 
     keybindings."app.session.new" = "ctrl+n";
     ssh.hosts.dev.host = "dev.invalid";
@@ -461,6 +489,28 @@ assert
       }
     ];
   });
+assert
+  !(settingsSucceed {
+    toolInterceptor.rules = [
+      {
+        tools = "eval";
+        message = "neither a pattern nor a question";
+      }
+    ];
+  });
+assert
+  !(settingsSucceed {
+    bash.patterns = [
+      {
+        path = "/tmp/proj";
+        patterns = [ { match = "rm *"; } ];
+      }
+    ];
+  });
+assert settingsSucceed {
+  edit.mode = "magic";
+  live.voice = "custom-endpoint-voice";
+};
 assert disabledFiles == { };
 assert emptyFiles == { };
 assert builtins.attrNames homeFiles == expectedPaths;
@@ -516,7 +566,11 @@ pkgs.runCommand "oh-my-pi-profile-module-tests"
     yq -e 'has("todo") and (.todo | has("reminders") | not)' ${defaultConfig} >/dev/null
     yq -e '.dev.autoqaConsent == "granted"' ${defaultConfig} >/dev/null
     yq -e '.dev | has("autoqa") | not' ${defaultConfig} >/dev/null
-    yq -e '.tools.xdev == false' ${defaultConfig} >/dev/null
+    yq -e '.tools.commands == false' ${defaultConfig} >/dev/null
+    yq -o=json '.bash.patterns' ${defaultConfig} \
+      | jq -e '. == [{ "match": "git status*", "approval": "allow" }, { "path": "/tmp/proj", "patterns": [{ "match": "rm *", "approval": "deny" }] }]' >/dev/null
+    yq -o=json '.toolInterceptor.rules' ${defaultConfig} \
+      | jq -e '. == [{ "paths": ["/tmp/proj"], "rules": [{ "tools": "eval", "pattern": "fetch\\(", "message": "scoped rule" }] }]' >/dev/null
     yq -e '.task.prewalk == true' ${defaultConfig} >/dev/null
     yq -e '.modelRoleStorage == "project"' ${defaultConfig} >/dev/null
     yq -e '.hindsight.requestTimeoutMs == 31000' ${defaultConfig} >/dev/null
@@ -553,6 +607,7 @@ pkgs.runCommand "oh-my-pi-profile-module-tests"
     yq -e '.tools == null or (.tools | has("discoveryMode") | not)' ${sharedDefaultConfig} >/dev/null
     yq -e 'has("modelRoleStorage") | not' ${sharedDefaultConfig} >/dev/null
     yq -e '.providers.local.baseUrl == "http://default.invalid"' ${defaultModels} >/dev/null
+    yq -e '.providerIcons.local == "cpu"' ${defaultModels} >/dev/null
     yq -e '.providers.local.api == "openai-completions"' ${defaultModels} >/dev/null
     yq -e '.providers.local.compat.supportsEagerToolInputStreaming == false' ${defaultModels} >/dev/null
     yq -e '.providers.local.compat.allowAnthropicHeaderOverrides == true' ${defaultModels} >/dev/null
