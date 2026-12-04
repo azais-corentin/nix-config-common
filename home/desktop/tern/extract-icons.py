@@ -1,10 +1,12 @@
 """Extract Tern's hicolor icon set from its binary.
 
 Tern embeds the PNGs its own desktop integration writes, as one contiguous run
-of 16 to 1024 px icons. The binary embeds other PNGs too, some of them square
-512 px images, so only that exact run counts. hicolor has no 1024 px size, so
-that icon becomes the scale-2 512 px one. The binary also holds stray PNG
-signatures, so only a signature followed by an IHDR chunk starts a PNG.
+of square icons ascending from 16 to 1024 px. Which sizes in between it ships
+varies by release (0.9.43 dropped 512 px). The binary embeds other PNGs too,
+some of them square 512 px images, so only that run counts. hicolor has no
+1024 px size, so that icon becomes the scale-2 512 px one. The binary also
+holds stray PNG signatures, so only a signature followed by an IHDR chunk
+starts a PNG.
 Usage: extract-icons.py BINARY HICOLOR_DIR
 """
 
@@ -29,18 +31,24 @@ while start != -1:
     pngs.append((start, end, width, height))
     start = binary.find(SIGNATURE, end)
 
+chains = []
+for png in pngs:
+    if chains and png[0] == chains[-1][-1][1]:
+        chains[-1].append(png)
+    else:
+        chains.append([png])
+
 runs = [
-    pngs[index : index + len(SIZES)]
-    for index in range(len(pngs) - len(SIZES) + 1)
-    if all(
-        width == height == size and (i == 0 or begin == pngs[index + i - 1][1])
-        for i, ((begin, _, width, height), size) in enumerate(
-            zip(pngs[index : index + len(SIZES)], SIZES)
-        )
-    )
+    chain
+    for chain in chains
+    if all(width == height and width in SIZES for _, _, width, height in chain)
+    and all(a[2] < b[2] for a, b in zip(chain, chain[1:]))
+    and (chain[0][2], chain[-1][2]) == (SIZES[0], SIZES[-1])
 ]
 if len(runs) != 1:
-    sys.exit(f"expected one contiguous {SIZES} icon run, found {len(runs)}")
+    sys.exit(
+        f"expected one contiguous {SIZES[0]} to {SIZES[-1]} px icon run, found {len(runs)}"
+    )
 
 for begin, end, size, _ in runs[0]:
     target = hicolor / DIRECTORIES[size] / "apps" / "so.stencil.tern.png"
