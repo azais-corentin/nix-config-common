@@ -93,8 +93,9 @@ The `claude` preset runs Opus 5.5 as the main and `task` model (`slow` at
 `smol`, `tiny`, `commit`, and `widget`. Haiku keeps omp's 100k window, the
 boundary of its 5x long-prompt price tier, and compacts at 90% of it.
 The `gpt` preset uses GPT 6.2 Sol for its main roles and GPT 6 Luna for
-`smol`, `tiny`, and `commit`. The `gemini` preset uses Gemini 4 Hydrogen
-through `antigravity-cli` (`/login antigravity-cli`).
+`smol`, `tiny`, and `commit`. The `gemini` preset uses Gemini 4 Neon for its
+main roles and Gemini 4 Hydrogen for `smol`, `tiny`, `commit`, and `widget`
+through `google-ai-ultra` (`/login google-ai-ultra`).
 Every preset leaves `web` unset, so web search uses omp's built-in chain,
 and sets `judge` to Command Code's TypeSafe Jev.
 Rebuilding restores the startup `claude` roles; adding a preset does not select it.

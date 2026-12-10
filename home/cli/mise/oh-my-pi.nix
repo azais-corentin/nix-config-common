@@ -259,15 +259,16 @@ in
           commit = "openai-codex/gpt-6-luna:low";
         };
         gemini.modelRoles = sharedRoles // {
-          default = "antigravity-cli/gemini-4-hydrogen:high";
-          slow = "antigravity-cli/gemini-4-hydrogen:high";
-          plan = "antigravity-cli/gemini-4-hydrogen:high";
-          advisor = "antigravity-cli/gemini-4-hydrogen:high";
-          task = "antigravity-cli/gemini-4-hydrogen:high";
-          vision = "antigravity-cli/gemini-4-hydrogen:high";
-          smol = "antigravity-cli/gemini-4-hydrogen:low";
-          commit = "antigravity-cli/gemini-4-hydrogen:low";
-          tiny = "antigravity-cli/gemini-4-hydrogen:low";
+          default = "google-ai-ultra/gemini-4-neon:high";
+          slow = "google-ai-ultra/gemini-4-neon:xhigh";
+          plan = "google-ai-ultra/gemini-4-neon:high";
+          advisor = "google-ai-ultra/gemini-4-neon:high";
+          task = "google-ai-ultra/gemini-4-neon:medium";
+          vision = "google-ai-ultra/gemini-4-neon:medium";
+          smol = "google-ai-ultra/gemini-4-hydrogen:medium";
+          tiny = "google-ai-ultra/gemini-4-hydrogen:low";
+          commit = "google-ai-ultra/gemini-4-hydrogen:low";
+          widget = "google-ai-ultra/gemini-4-hydrogen:low";
         };
         deepseek.modelRoles = sharedRoles // {
           slow = "commandcode/deepseek/deepseek-v4.1-flash:max";
