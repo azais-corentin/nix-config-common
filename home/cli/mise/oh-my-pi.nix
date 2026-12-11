@@ -26,8 +26,8 @@ let
     wshobson = pkgs.fetchFromGitHub {
       owner = "wshobson";
       repo = "agents";
-      rev = "e66c24f24d475dff3d34cc3042038b4003ced44e";
-      hash = "sha256-a93GXSTVZ95s6H7FROIwb4Uq86MLgTOn+yCUaKwTB/E=";
+      rev = "31c8c6b062bfdd68486c5af0792d050ea0157213";
+      hash = "sha256-MK/wekVnYDNTv/LwRn+KpUGDXevB+WsFRiqo3JOS73Q=";
     };
     apollographql = pkgs.fetchFromGitHub {
       owner = "apollographql";
@@ -38,8 +38,8 @@ let
     antfu = pkgs.fetchFromGitHub {
       owner = "antfu";
       repo = "skills";
-      rev = "891e3274dce6202665d6ad8bf5c5e629c102f31f";
-      hash = "sha256-kGyJ1Ux4kCpguFDmZftFUZYBxKEonvHwzxI8VNSVJuw=";
+      rev = "4d26183aa3b91563455ad335ddaecd110711b59c";
+      hash = "sha256-wzi758NUETOCI1ZFCXYkuwmQYjcV7dXfyKNb6A9Ik0M=";
     };
   };
   skill = source: subdir: {
