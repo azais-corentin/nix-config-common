@@ -248,15 +248,16 @@ in
       modelPresets = claudeApiPresets // {
         claude.modelRoles = claudeRoles;
         gpt.modelRoles = sharedRoles // {
-          default = "openai-codex/gpt-6.2-sol:high";
-          slow = "openai-codex/gpt-6.2-sol:high";
-          plan = "openai-codex/gpt-6.2-sol:high";
-          advisor = "openai-codex/gpt-6.2-sol:high";
-          task = "openai-codex/gpt-6.2-sol:medium";
-          vision = "openai-codex/gpt-6.2-sol:medium";
+          default = "openai-codex/gpt-6.3-astra:high";
+          slow = "openai-codex/gpt-6.3-astra:high";
+          plan = "openai-codex/gpt-6.3-astra:high";
+          advisor = "openai-codex/gpt-6.3-astra:high";
+          task = "openai-codex/gpt-6.3-astra:medium";
+          vision = "openai-codex/gpt-6.3-astra:medium";
           smol = "openai-codex/gpt-6-luna:medium";
           tiny = "openai-codex/gpt-6-luna:low";
           commit = "openai-codex/gpt-6-luna:low";
+          widget = "openai-codex/gpt-6-luna:low";
         };
         gemini.modelRoles = sharedRoles // {
           default = "google-ai-ultra/gemini-4-neon:high";
