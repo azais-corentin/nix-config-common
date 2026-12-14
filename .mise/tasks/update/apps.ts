@@ -3,7 +3,7 @@
 #MISE description="Update pinned applications and the Firefox theme"
 #MISE quiet=true
 #USAGE arg "[targets]" var=#true help="Targets to update (default: all)" {
-#USAGE   choices "spotifast" "mise" "ff-ultima" "tern"
+#USAGE   choices "spotifast" "mise" "ff-ultima" "tern" "agy-tern"
 #USAGE }
 */
 
@@ -169,9 +169,24 @@ async function tern(root: string): Promise<Outcome> {
   return { from: pin.version, to: build.version, written: publish([source]) };
 }
 
+async function agyTern(root: string): Promise<Outcome> {
+  const source = readSource(root, "home/desktop/agy-tern/source.json");
+  const pin = object(JSON.parse(source.body), "agy-tern source pin");
+  const from = text(pin.version, "agy-tern pinned version", /^\d+\.\d+\.\d+$/);
+  sha256(pin.hash, "agy-tern pin");
+  const repo = "oktavsm/agy-tern";
+  const release = (await latestRelease(repo))!;
+  const version = text(release.tag, "agy-tern release tag", /^v\d+\.\d+\.\d+$/).slice(1);
+  noDowngrade(from, version);
+  const hash = await assetHash(root, repo, release, `agy-tern-v${version}.tar.gz`);
+  if (pin.version !== version || pin.hash !== hash) source.body = pinBody({ version, hash });
+  return { from, to: version, written: publish([source]) };
+}
+
 await runTargets("update:apps", {
   spotifast,
   mise,
   "ff-ultima": ffUltima,
   tern,
+  "agy-tern": agyTern,
 });

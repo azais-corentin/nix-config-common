@@ -25,6 +25,7 @@
     zellij = ./cli/zellij.nix;
   };
   desktop = {
+    agy-tern = ./desktop/agy-tern;
     firefox = ./desktop/firefox.nix;
     ghostty = {
       _file = ./desktop/ghostty.nix;

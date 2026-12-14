@@ -128,6 +128,16 @@ profile, then run `mise run tern:fetch` in the consumer before its first build
 and after each Tern version bump. The task adds the archive pinned by the locked
 `nix-config-common` to the store, using the Firefox session cookie.
 
+### agy-tern
+
+`homeFeatures.desktop.agy-tern` installs [agy-tern](https://github.com/oktavsm/agy-tern),
+a Tern frontend for the Antigravity CLI, and links its `agy-tern-bridge`
+plugin into `~/.config/tern/plugins`. agy stays mise's: `agy-tern` runs under
+`mise exec antigravity-cli@latest`, which installs it on first use. Sign in
+once with `mise exec antigravity-cli@latest -- agy acp --login`. Tern's agent
+command and keybinds stay as `desktop.tern` sets them. The upstream
+self-updater is off; the pin moves with `mise run update:apps agy-tern`.
+
 ## Development
 
 Formatting, hooks and generic tasks live in `tooling/`, shared with consumers
@@ -184,11 +194,12 @@ Commit messages must follow Conventional Commits.
 
 ## Update workflow
 
-Application targets are `spotifast`, `mise`, `ff-ultima`, and `tern`.
+Application targets are `spotifast`, `mise`, `ff-ultima`, `tern`, and `agy-tern`.
 Spotifast and mise update their version and both Linux architecture hashes
 together. `tern` reads Stencil's build list with the Firefox session cookie,
 pins the latest stable x86_64 archive by its published SHA-256, and adds it to
-this machine's store.
+this machine's store. `agy-tern` pins the latest release archive, checked
+against the digest GitHub publishes for it.
 
 FF-ULTIMA selects a stable release containing the current commit, or advances
 its Git pin when the release is older. Other applications use stable releases.
