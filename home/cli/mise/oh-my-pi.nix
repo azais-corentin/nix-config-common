@@ -26,20 +26,20 @@ let
     wshobson = pkgs.fetchFromGitHub {
       owner = "wshobson";
       repo = "agents";
-      rev = "31c8c6b062bfdd68486c5af0792d050ea0157213";
-      hash = "sha256-MK/wekVnYDNTv/LwRn+KpUGDXevB+WsFRiqo3JOS73Q=";
+      rev = "ec7a90c03fcb6a453bf79e14de611b23d04c1c53";
+      hash = "sha256-gva8Zc1N6qYBo73RaIx7JVMYnUEW6ogxVYCEfrWf+og=";
     };
     apollographql = pkgs.fetchFromGitHub {
       owner = "apollographql";
       repo = "skills";
-      rev = "02e1fc572a830921a7109d34b566289d05117389";
-      hash = "sha256-2z8lBRxZJTFLw9KTBI6CPT8cb5E4n//n4Fhh1LOTsyw=";
+      rev = "7bb6475737811c4e20d6cee177d582b091ad44e0";
+      hash = "sha256-VCE437s8g6/iilzAhYLsCCcQFtSBmlky80XmcN8pJro=";
     };
     antfu = pkgs.fetchFromGitHub {
       owner = "antfu";
       repo = "skills";
-      rev = "4d26183aa3b91563455ad335ddaecd110711b59c";
-      hash = "sha256-wzi758NUETOCI1ZFCXYkuwmQYjcV7dXfyKNb6A9Ik0M=";
+      rev = "33347c73b1227a4e15ee653fc4d617ac2e820b86";
+      hash = "sha256-Do7U/alGl6IOPHSP5vKeGB0HxeVLEMA2pTEyHKGXav4=";
     };
   };
   skill = source: subdir: {
