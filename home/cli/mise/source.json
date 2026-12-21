@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.12",
+  "version": "2026.12.14",
   "hashes": {
-    "x86_64-linux": "sha256-xao0GU4McfC21AX3oVgt+sFAJqUyial3V+EOZwV3QRo=",
-    "aarch64-linux": "sha256-u9C+usHr2KIaK9xuaycnu8uMyq56KJYuXxDH3LcN8Fs="
+    "x86_64-linux": "sha256-qjzxOtcLF9ZqIkvmTwDIxlUWPWxze9/6uX5SRo+uL2w=",
+    "aarch64-linux": "sha256-JRwyCkk3tNRMcIZ98Lk2ZNT45QlFqrKcAOKPjfP5Vms="
   }
 }
