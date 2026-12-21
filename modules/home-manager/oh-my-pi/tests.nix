@@ -158,7 +158,7 @@ let
         defaultThinkingLevel = "low";
       };
       task.agentModelOverrides.scout = [
-        "anthropic/claude-sonnet-5"
+        "anthropic/claude-sonnet-5-6"
         "openai/gpt-5.2"
       ];
       enabledModels = [
@@ -597,7 +597,7 @@ pkgs.runCommand "oh-my-pi-profile-module-tests"
       | jq -e '. == [{ "provider": "anthropic", "account": { "email": "work@example.invalid" }, "priority": 10, "reservePct": 12.5 }]' >/dev/null
     yq -e '.modelPresets.cheap.modelRoles.default == "@smol"' ${defaultConfig} >/dev/null
     yq -e '.modelPresets.cheap.defaultThinkingLevel == "low"' ${defaultConfig} >/dev/null
-    yq -e '.task.agentModelOverrides.scout | join(",") == "anthropic/claude-sonnet-5,openai/gpt-5.2"' ${defaultConfig} >/dev/null
+    yq -e '.task.agentModelOverrides.scout | join(",") == "anthropic/claude-sonnet-5-6,openai/gpt-5.2"' ${defaultConfig} >/dev/null
     yq -o=json '.enabledModels' ${defaultConfig} \
       | jq -e '. == ["openai/*", { "paths": ["/tmp/proj"], "models": ["anthropic/*"] }]' >/dev/null
     yq -e '.display.subagentLivePreview == true' ${sharedDefaultConfig} >/dev/null

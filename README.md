@@ -88,7 +88,7 @@ integration is mise's activation (`cli.mise`).
 
 `homeFeatures.cli.mise-oh-my-pi` provides `claude`, `gpt`, `gemini`, and
 `deepseek` presets. Select one with `/modelpreset switch <name>`.
-The `claude` preset runs Opus 5.5 as the main and `task` model (`slow` at
+The `claude` preset runs Opus 5.6 as the main and `task` model (`slow` at
 `xhigh`), Fable 5.2 for `plan`, `advisor`, and `vision`, and Haiku 5.5 for
 `smol`, `tiny`, `commit`, and `widget`. Haiku keeps omp's 100k window, the
 boundary of its 5x long-prompt price tier, and compacts at 90% of it.

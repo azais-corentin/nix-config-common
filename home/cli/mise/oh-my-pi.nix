@@ -64,14 +64,13 @@ let
   # Startup roles, also published as the `claude` preset so a switch back
   # restores them without a rebuild.
   claudeRoles = sharedRoles // {
-    default = "anthropic/claude-opus-5-5:high";
-    slow = "anthropic/claude-opus-5-5:xhigh";
+    default = "anthropic/claude-opus-5-6:high";
+    slow = "anthropic/claude-opus-5-6:xhigh";
     plan = "anthropic/claude-fable-5-2:high";
     advisor = "anthropic/claude-fable-5-2:high";
-    task = "anthropic/claude-opus-5-5:medium";
+    task = "anthropic/claude-opus-5-6:medium";
     vision = "anthropic/claude-fable-5-2:medium";
-    # Backs the bundled scout and sonic agents. Sonnet 5.5 only pulls ahead at
-    # high/max effort, where it spends more tokens than Opus.
+    # Backs the bundled scout and sonic agents.
     smol = "anthropic/claude-haiku-5-5:medium";
     tiny = "anthropic/claude-haiku-5-5:low";
     commit = "anthropic/claude-haiku-5-5:low";
@@ -91,8 +90,8 @@ let
       headers."anthropic-version" = "2026-10-21";
       discovery.type = "openai-models-list";
       models = map (id: { inherit id; }) [
-        "claude-opus-5-5"
-        "claude-sonnet-5-5"
+        "claude-opus-5-6"
+        "claude-sonnet-5-6"
         "claude-haiku-5-5"
       ];
     }
